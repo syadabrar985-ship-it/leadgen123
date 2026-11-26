@@ -58,6 +58,20 @@ def run_search(
     return retriever.hybrid_search(query, top_k=top_k, rrf_k=RRF_K)
 
 
+def render_source_chunks(sources: list[dict[str, Any]]) -> None:
+    """Render retrieved chunks cleanly inside an expander."""
+    with st.expander(f"Retrieved Context ({len(sources)} chunks)"):
+        for idx, src in enumerate(sources, start=1):
+            page = src.get("metadata", {}).get("page", "?")
+            score_text = (
+                f"rrf={src['rrf_score']}"
+                if "rrf_score" in src
+                else f"score={src.get('score')}"
+            )
+            header = f"**[{idx}] Page {page}** (`{src['id']}`, `{score_text}`)"
+            st.markdown(header + "\n\n" + src["text"])
+
+
 def main() -> None:
     st.title("🎯 Lead Generation & Outreach Hybrid RAG")
     st.caption(f"ChromaDB Semantic + BM25 Lexical Search + Groq (`{GROQ_MODEL_NAME}`)")
@@ -112,20 +126,7 @@ def main() -> None:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
             if message.get("sources"):
-                with st.expander(f"Retrieved Context ({len(message['sources'])} chunks)"):
-                    for idx, src in enumerate(message["sources"], start=1):
-                        page = src.get("metadata", {}).get("page", "?")
-                        score_text = (
-                            f"rrf={src['rrf_score']}"
-                            if "rrf_score" in src
-                            else f"score={src.get('score')}"
-                        )
-                        st.markdown(
-                            f"**[{idx}] Page {page}** (`{src['id']}`, `{score_text}`)
-
-"
-                            f"{src['text']}"
-                        )
+                render_source_chunks(message["sources"])
 
     prompt = st.chat_input("Ask about SOP steps, audit tools, outreach templates, or CV...")
     if prompt:
@@ -151,20 +152,7 @@ def main() -> None:
                     answer = generator.generate(prompt, hits)
 
                 st.markdown(answer)
-                with st.expander(f"Retrieved Context ({len(hits)} chunks)"):
-                    for idx, src in enumerate(hits, start=1):
-                        page = src.get("metadata", {}).get("page", "?")
-                        score_text = (
-                            f"rrf={src['rrf_score']}"
-                            if "rrf_score" in src
-                            else f"score={src.get('score')}"
-                        )
-                        st.markdown(
-                            f"**[{idx}] Page {page}** (`{src['id']}`, `{score_text}`)
-
-"
-                            f"{src['text']}"
-                        )
+                render_source_chunks(hits)
 
                 st.session_state.messages.append(
                     {"role": "assistant", "content": answer, "sources": hits}
